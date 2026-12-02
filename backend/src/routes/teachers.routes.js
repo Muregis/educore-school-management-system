@@ -19,7 +19,7 @@ function normalizeGender(value) {
   return null;
 }
 
-router.get("/", async (req, res, next) => {
+router.get("/", requireRoles("director", "superadmin", "admin", "hr", "librarian"), async (req, res, next) => {
   try {
     const { schoolId } = req.user;
     const { data: rows, error } = await supabase

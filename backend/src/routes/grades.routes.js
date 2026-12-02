@@ -150,13 +150,11 @@ router.get("/", async (req, res, next) => {
 
     if (role === 'teacher') {
       const assignedClasses = await getTeacherAssignedClasses(schoolId, userId);
-      // If teacher has no assigned classes, allow them to see all grades (fallback)
-      // This handles cases where teachers haven't been assigned to classes yet
-      if (assignedClasses.length > 0) {
-        // Filter by class_name from the joined students table
-        query = query.in('students.class_name', assignedClasses);
+      if (assignedClasses.length === 0) {
+        return res.json([]);
       }
-      // If no assignments, don't filter - teacher can see all grades
+      // Filter by class_name from the joined students table
+      query = query.in('students.class_name', assignedClasses);
     }
 
     if (role === "parent" || role === "student") {

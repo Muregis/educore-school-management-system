@@ -28,7 +28,7 @@ export const ROLE = {
   // Admin - School administrator with full school-level access
   admin:     { pages:["dashboard","students","subjects","attendance","grades","fees","expenditures","invoices","reportcards","discipline","transport","communication","timetable","library","announcements","exams","admissions","trial-balance","income-statement","chart-of-accounts","journal-entries","general-ledger","balance-sheet","term-management","academic-transition"], edit:true },
   // Teacher - Classroom operations
-  teacher:   { pages:["dashboard","subjects","attendance","grades","reportcards","discipline","timetable","communication","library","analysis","announcements","exams"], edit:true },
+  teacher:   { pages:["dashboard","attendance","grades","timetable","reportcards","exams","subjects","discipline","announcements","communication"], edit:true },
   // Finance - Fee operations
   finance:   { pages:["dashboard","fees","expenditures","mpesa-reconcile","invoices","announcements","reports","financial-reports","trial-balance","income-statement","chart-of-accounts","journal-entries","general-ledger","balance-sheet"], edit:true },
   // HR - Staff management

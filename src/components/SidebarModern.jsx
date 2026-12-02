@@ -118,7 +118,7 @@ const ROLE_NAV_LIMITS = {
   admin: ["dashboard", "students", "teachers", "subjects", "attendance", "grades", "fees", "expenditures", "invoices", "reportcards", "discipline", "transport", "communication", "timetable", "library",  "announcements", "exams", "admissions", "hr", "bulk-import", "term-management", "academic-transition"],
   director: null,
   superadmin: null,
-  teacher: ["dashboard", "subjects", "attendance", "grades", "reportcards", "discipline", "timetable", "communication", "library", "analysis",  "announcements", "exams"],
+  teacher: ["dashboard", "attendance", "grades", "timetable", "reportcards", "exams", "subjects", "discipline", "announcements", "communication"],
   finance: ["dashboard", "fees", "expenditures", "mpesa-reconcile", "invoices", "announcements", "reports"],
   hr: ["dashboard", "hr", "staff", "expenditures", "announcements"],
   librarian: ["dashboard", "library", "announcements"],

@@ -142,7 +142,7 @@ export default function DashboardPage({ auth, school, students, teachers, attend
   ).slice(-7);
 
   if (["director", "superadmin"].includes(auth?.role)) {
-        const cards = [
+    const cards = [
       ["Boys", boys, "var(--color-primary)"],
       ["Girls", girls, "var(--color-teal)"],
       ["Total Students", totalStudents, "var(--color-success)"],
@@ -202,15 +202,138 @@ export default function DashboardPage({ auth, school, students, teachers, attend
     );
   }
 
+  if (auth?.role === "teacher") {
+    const classSet = new Set(teacherClasses.map((c) => String(c).trim().toLowerCase()));
+    const teacherStudents = classSet.size > 0
+      ? students.filter((s) => classSet.has(String(s.class_name || s.className || "").trim().toLowerCase()))
+      : [];
+    const teacherStudentIds = new Set(teacherStudents.map((s) => Number(s.student_id ?? s.id)));
+    const teacherPresent = todayAttendance.filter(
+      (a) => a.status === "present" && teacherStudentIds.has(Number(a.studentId ?? a.student_id))
+    ).length;
+    const teacherTermAttendance = termAttendance.filter(
+      (a) => teacherStudentIds.has(Number(a.studentId ?? a.student_id))
+    );
+    const teacherTermResults = termResults.filter(
+      (r) => teacherStudentIds.has(Number(r.studentId ?? r.student_id))
+    );
+    const teacherGradeCount = {
+      EE: teacherTermResults.filter((r) => r.grade === "EE").length,
+      ME: teacherTermResults.filter((r) => r.grade === "ME").length,
+      AE: teacherTermResults.filter((r) => r.grade === "AE").length,
+      BE: teacherTermResults.filter((r) => r.grade === "BE").length,
+    };
+    const teacherAttendanceByDate = Object.entries(
+      teacherTermAttendance.reduce((acc, row) => {
+        const d = row.date || row.attendance_date;
+        if (!d) return acc;
+        if (!acc[d]) acc[d] = { present: 0, total: 0 };
+        acc[d].total += 1;
+        if (row.status === "present") acc[d].present += 1;
+        return acc;
+      }, {})
+    ).slice(-7);
+
+    const teacherCards = [
+      ["My Classes", teacherClasses.length, "var(--color-primary)"],
+      ["My Students", teacherStudents.length, "var(--color-teal)"],
+      ["Present Today", teacherPresent, "var(--color-success)"],
+      ["Grades Recorded", teacherTermResults.length, "var(--color-warning)"],
+    ];
+
+    return (
+      <div className="stagger-in" style={{ display: "grid", gap: "var(--space-4)" }}>
+        <div className="ec-kpi-grid">
+          {teacherCards.map(([label, value, accentColor]) => (
+            <StatCard key={label} label={label} value={value} color={accentColor} />
+          ))}
+        </div>
+
+        <Card>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--space-3)" }}>
+            <div>
+              <div style={{ color: "var(--color-text-primary)", fontWeight: 700, fontFamily: "var(--font-heading)", fontSize: "16px" }}>
+                My Assigned Classes
+              </div>
+              <div style={{ color: "var(--color-text-muted)", fontSize: "12px", marginTop: "2px" }}>
+                {currentTerm ? `${currentTerm} classroom overview` : "Assigned classroom overview"}
+              </div>
+            </div>
+          </div>
+          {teacherClasses.length === 0 ? (
+            <EmptyState
+              icon="📚"
+              title="No Classes Assigned Yet"
+              description="Ask your school administrator to assign your classes so your students, attendance, and grades appear here."
+            />
+          ) : (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+              {teacherClasses.map((cls) => {
+                const count = teacherStudents.filter(
+                  (s) => String(s.class_name || s.className || "").trim().toLowerCase() === String(cls).trim().toLowerCase()
+                ).length;
+                return (
+                  <Badge key={cls} tone="primary">
+                    {cls} ({count} {count === 1 ? "student" : "students"})
+                  </Badge>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <div className="ec-stack-grid" style={{ gap: "var(--space-3)", alignItems: "start" }}>
+          <ChartCard title="My Classes Attendance (Last 7 Days)">
+            {teacherAttendanceByDate.length === 0 ? (
+              <EmptyState icon="📅" title="No Attendance" description="No attendance recorded for your classes in the recent 7 days." />
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", alignItems: "end", gap: 8, minHeight: 120 }}>
+                {teacherAttendanceByDate.map(([date, values]) => {
+                  const pct = values.total === 0 ? 0 : Math.round((values.present / values.total) * 100);
+                  return (
+                    <div key={date} style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: 10, color: "var(--color-text-muted)" }}>{pct}%</div>
+                      <div style={{ height: `${Math.max(8, pct)}px`, background: "var(--color-primary)", borderRadius: "var(--radius-sm)" }} />
+                      <div style={{ fontSize: 10, color: "var(--color-text-muted)" }}>{String(date).slice(5)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </ChartCard>
+
+          <ChartCard title="My Classes Grade Distribution" subtitle={currentTerm ? `Grades for ${currentTerm}` : "Current performance split"}>
+            {teacherTermResults.length === 0 ? (
+              <EmptyState icon="📊" title="No Grades Yet" description="No grades recorded for your classes this term." />
+            ) : (
+              ["EE", "ME", "AE", "BE"].map((g) => (
+                <ProgressRow
+                  key={g}
+                  label={g}
+                  value={teacherGradeCount[g]}
+                  max={Math.max(...Object.values(teacherGradeCount), 1)}
+                  color={g === "EE" ? "var(--color-success)" : g === "ME" ? "var(--color-teal)" : g === "AE" ? "var(--color-warning)" : "var(--color-danger)"}
+                />
+              ))
+            )}
+          </ChartCard>
+        </div>
+      </div>
+    );
+  }
+
+  const canSeeFinanceCards = showFinance && ["admin", "finance"].includes(auth?.role);
   const cards = [
     ["Boys", boys, "var(--color-primary)"],
     ["Girls", girls, "var(--color-teal)"],
     ["Total Students", totalStudents, "var(--color-success)"],
     ["Teachers", teachers.length, "var(--color-warning)"],
     ["Present Records", present, "var(--color-sky)"],
-    ["Today's Collection", formatCurrency(todayCollection), "var(--color-green)", formatCurrency(todayCollection)],
-    ["Total Collection", formatCurrency(totalPaid), "var(--color-primary)", formatCurrency(totalPaid)],
-    ["Outstanding", formatCurrency(outstanding), "var(--color-danger)", formatCurrency(outstanding)],
+    ...(canSeeFinanceCards ? [
+      ["Today's Collection", formatCurrency(todayCollection), "var(--color-green)", formatCurrency(todayCollection)],
+      ["Total Collection", formatCurrency(totalPaid), "var(--color-primary)", formatCurrency(totalPaid)],
+      ["Outstanding", formatCurrency(outstanding), "var(--color-danger)", formatCurrency(outstanding)],
+    ] : []),
   ];
 
   const isEmptyTenant = (auth?.role === "director" || auth?.role === "superadmin") && totalStudents === 0 && teachers.length === 0 && feeStructures.length === 0;

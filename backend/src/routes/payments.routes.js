@@ -41,7 +41,7 @@ const router = Router();
 router.use(authRequired);
 
 // ─── GET all payments (with student name) ────────────────────────────────────
-router.get("/", async (req, res, next) => {
+router.get("/", requireRoles("director", "superadmin", "admin", "finance", "parent", "student"), async (req, res, next) => {
   try {
     const { schoolId, role } = req.user;
     const { term } = req.query;
@@ -51,6 +51,12 @@ router.get("/", async (req, res, next) => {
       .select('payment_id, student_id, amount, fee_type, payment_method, reference_number, payment_date, status, paid_by, term, proof_url, school_id, is_deleted')
       .eq('school_id', schoolId)
       .eq('is_deleted', false);
+
+    if (role === "parent" || role === "student") {
+      const portalStudentIds = await getPortalStudentIds(req, supabase);
+      if (!portalStudentIds.length) return res.json([]);
+      query = query.in('student_id', portalStudentIds);
+    }
 
     if (term) {
       query = query.eq('term', term);
@@ -94,7 +100,7 @@ router.get("/", async (req, res, next) => {
 });
 
 // ─── GET fee structures ───────────────────────────────────────────────────────
-router.get("/fee-structures", async (req, res, next) => {
+router.get("/fee-structures", requireRoles("director", "superadmin", "admin", "finance", "parent", "student"), async (req, res, next) => {
   try {
     const { schoolId } = req.user;
     const { term } = req.query;

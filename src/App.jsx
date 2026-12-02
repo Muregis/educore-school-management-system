@@ -376,16 +376,19 @@ export default function App() {
     }
   }, [auth?.token, loadRolePermissions]);
 
-  // Merge backend permissions with ROLE defaults so newly added pages are always available
+  // Respect backend role permissions for non-director roles while keeping director/superadmin complete
   const perms = useMemo(() => {
     if (!auth) return null;
     const rolePages = ROLE[auth.role]?.pages || [];
     const backend = rolePermissions?.[auth.role];
-    const backendPages = backend?.pages || [];
-    const mergedPages = [...new Set([...backendPages, ...rolePages])];
+    const backendPages = Array.isArray(backend?.pages) && backend.pages.length > 0 ? backend.pages : null;
+    const isTopRole = ["director", "superadmin"].includes(auth.role);
+    const effectivePages = isTopRole
+      ? [...new Set([...(backendPages || []), ...rolePages])]
+      : (backendPages ? [...new Set(["dashboard", ...backendPages])] : rolePages);
     return {
       edit: backend?.edit ?? ROLE[auth.role]?.edit,
-      pages: mergedPages,
+      pages: effectivePages,
     };
   }, [auth, rolePermissions]);
   const isPortal = auth?.role === "parent" || auth?.role === "student";
@@ -488,20 +491,37 @@ const fullNav = useMemo(() => {
       resetClientData();
     }
 
+    const role = loggedInAuth.role;
+    const canFetchPayments = ["director", "superadmin", "admin", "finance", "parent", "student"].includes(role);
+    const canFetchTeachers = ["director", "superadmin", "admin", "hr", "librarian"].includes(role);
+
     const [schoolRes, studentsRes, teachersRes, attendanceRes, gradesRes, paymentsRes, feeRes, timetableRes] = await Promise.allSettled([
       apiFetch("/settings/school", { token, timeoutMs: 12000, retries: 0 }),
       apiFetch("/students", { token, timeoutMs: 12000, retries: 0 }),
-      apiFetch("/teachers", { token, timeoutMs: 12000, retries: 0 }),
+      canFetchTeachers
+        ? apiFetch("/teachers", { token, timeoutMs: 12000, retries: 0 })
+        : Promise.resolve([]),
       apiFetch(`/attendance${attendanceParams}`, { token, timeoutMs: 12000, retries: 0 }),
       apiFetch(`/grades${termParam}`, { token, timeoutMs: 12000, retries: 0 }),
-      apiFetch(`/payments${termParam}`, { token, timeoutMs: 12000, retries: 0 }),
-      apiFetch("/payments/fee-structures", { token, timeoutMs: 12000, retries: 0 }),
+      canFetchPayments
+        ? apiFetch(`/payments${termParam}`, { token, timeoutMs: 12000, retries: 0 })
+        : Promise.resolve([]),
+      canFetchPayments
+        ? apiFetch("/payments/fee-structures", { token, timeoutMs: 12000, retries: 0 })
+        : Promise.resolve([]),
       apiFetch("/timetable", { token, timeoutMs: 12000, retries: 0 }),
     ]);
 
     if (requestId !== tenantRequestRef.current) return;
 
-    const criticalResults = [schoolRes, studentsRes, teachersRes, attendanceRes, gradesRes, paymentsRes, feeRes];
+    const criticalResults = [
+      schoolRes,
+      studentsRes,
+      ...(canFetchTeachers ? [teachersRes] : []),
+      attendanceRes,
+      gradesRes,
+      ...(canFetchPayments ? [paymentsRes, feeRes] : []),
+    ];
     const criticalFailed = criticalResults.some(result => result.status !== "fulfilled" || !result.value);
 
     if (schoolRes.status === "fulfilled" && schoolRes.value) {
